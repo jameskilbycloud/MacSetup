@@ -25,6 +25,7 @@ LABEL="cloud.jameskilby.macsetup.traefik"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 STATE_DIR="$HOME/.local/share/macsetup/traefik"
 TOKEN_FILE="$STATE_DIR/cf_api_token"
+ZONE="jameskilby.cloud"
 TRAEFIK_BIN="/opt/homebrew/opt/traefik/bin/traefik"
 
 install_traefik() {
@@ -37,10 +38,20 @@ install_traefik() {
     try "Pin Traefik $("$TRAEFIK_BIN" version | awk '/^Version/{print $2}')" brew pin traefik
 }
 
+# The token goes to curl on stdin, so it never shows up in the process list.
+token_works() {
+    printf 'header = "Authorization: Bearer %s"\n' "$1" \
+        | curl -s --max-time 10 -K - "https://api.cloudflare.com/client/v4/zones?name=$ZONE" \
+        | grep -q "\"name\":\"$ZONE\""
+}
+
 install_token() {
     if [[ -s "$TOKEN_FILE" ]]; then
-        log_info "Cloudflare token already saved"
-        return 0
+        if token_works "$(cat "$TOKEN_FILE")"; then
+            log_info "The saved Cloudflare token works"
+            return 0
+        fi
+        log_warning "Cloudflare rejects the saved token (or can't be reached)"
     fi
     if [[ ! -t 0 ]]; then
         log_error "No Cloudflare token. Run this script in a terminal to enter it."
@@ -51,6 +62,10 @@ install_token() {
     echo
     if [[ -z "$token" ]]; then
         log_error "Empty token"
+        exit 1
+    fi
+    if ! token_works "$token"; then
+        log_error "Cloudflare rejected that token (${#token} characters; was it pasted twice?)"
         exit 1
     fi
     ( umask 077; printf '%s' "$token" > "$TOKEN_FILE" )
