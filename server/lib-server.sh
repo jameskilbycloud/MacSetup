@@ -180,14 +180,15 @@ reload_agent() {
     uid="$(id -u)"
 
     launchctl bootout "gui/$uid/$label" &>/dev/null || true
-    # bootout returns before the job is gone; bootstrap fails until it is.
-    for i in 1 2 3 4 5; do
+    # bootout returns before the job is gone, and bootstrap fails until it is.
+    # Traefik can take over 5 seconds to close its connections.
+    for (( i = 1; i <= 30; i++ )); do
         if launchctl bootstrap "gui/$uid" "$plist" 2>/dev/null; then
             log_success "LaunchAgent $label loaded"
             return 0
         fi
         sleep 1
     done
-    log_error "Could not load LaunchAgent $label (tried $i times)"
+    log_error "Could not load LaunchAgent $label after 30 seconds"
     return 1
 }
