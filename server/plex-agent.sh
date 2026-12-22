@@ -14,7 +14,7 @@ source "$CONF_DIR/plex.conf"   # NAS_HOST, NAS_USER, NAS_PATH
 
 MOUNT_POINT="/Volumes/$(basename "$NAS_PATH")"
 log() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*"; }
-mounted() { /sbin/mount | grep -qF " on $MOUNT_POINT (smbfs"; }
+mounted() { [[ "$(/sbin/mount)" == *" on $MOUNT_POINT (smbfs"* ]]; }
 
 if ! mounted; then
     # Without this check macOS puts up a dialog when the NAS is unreachable.

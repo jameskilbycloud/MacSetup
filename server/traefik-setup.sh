@@ -40,9 +40,10 @@ install_traefik() {
 
 # The token goes to curl on stdin, so it never shows up in the process list.
 token_works() {
-    printf 'header = "Authorization: Bearer %s"\n' "$1" \
-        | curl -s --max-time 10 -K - "https://api.cloudflare.com/client/v4/zones?name=$ZONE" \
-        | grep -q "\"name\":\"$ZONE\""
+    local reply
+    reply="$(printf 'header = "Authorization: Bearer %s"\n' "$1" \
+        | curl -s --max-time 10 -K - "https://api.cloudflare.com/client/v4/zones?name=$ZONE")" || return 1
+    [[ "$reply" == *"\"name\":\"$ZONE\""* ]]
 }
 
 install_token() {
