@@ -1,0 +1,61 @@
+# Traefik static config for the Mac server. Installed by server/traefik-setup.sh,
+# which replaces __STATE_DIR__. Mirrors the doc-1/doc-2 config in the iac repo
+# (ansible/traefik), minus the Docker provider: nothing here is a container.
+entryPoints:
+  web:
+    address: ":80"
+    http:
+      redirections:
+        entryPoint:
+          to: websecure
+          scheme: https
+          permanent: true
+      aliasHeadersStrategy: delete
+  websecure:
+    address: ":443"
+    asDefault: true
+    http:
+      aliasHeadersStrategy: delete
+      encodedCharacters:
+        allowEncodedNullCharacter: false
+  # Internet-facing HTTPS: the WAN 443 forward targets this port, so only
+  # routers that list "public" are reachable from outside.
+  public:
+    address: ":8443"
+    http:
+      aliasHeadersStrategy: delete
+      encodedCharacters:
+        allowEncodedNullCharacter: false
+  # Ping (health check). Loopback only.
+  traefik:
+    address: "127.0.0.1:8080"
+
+providers:
+  file:
+    filename: "__STATE_DIR__/dynamic.yml"
+    watch: true
+
+certificatesResolvers:
+  cloudflare:
+    acme:
+      storage: "__STATE_DIR__/acme/acme.json"
+      dnsChallenge:
+        provider: cloudflare
+        propagation:
+          delayBeforeChecks: 10
+        resolvers:
+          - "1.1.1.1:53"
+          - "8.8.8.8:53"
+
+ping: {}
+
+global:
+  checkNewVersion: false
+  sendAnonymousUsage: false
+
+log:
+  level: INFO
+  format: json
+  filePath: "__STATE_DIR__/logs/traefik.log"
+  maxSize: 10
+  maxBackups: 3

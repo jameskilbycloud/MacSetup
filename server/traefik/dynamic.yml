@@ -1,0 +1,29 @@
+# Routes served by the Mac. The Plex router and headers are the former Docker
+# labels from docker/plex/docker-compose.yml.
+http:
+  routers:
+    plex:
+      rule: "Host(`plex.jameskilby.cloud`)"
+      entryPoints:
+        - websecure
+        - public
+      middlewares:
+        - plex-headers
+      service: plex
+      tls:
+        certResolver: cloudflare
+
+  middlewares:
+    plex-headers:
+      headers:
+        accessControlAllowMethods: [GET, OPTIONS, PUT, POST, DELETE, PATCH]
+        accessControlAllowOriginList: ["*"]
+        accessControlMaxAge: 100
+        addVaryHeader: true
+        referrerPolicy: no-referrer
+
+  services:
+    plex:
+      loadBalancer:
+        servers:
+          - url: "http://127.0.0.1:32400"

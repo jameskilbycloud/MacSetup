@@ -167,3 +167,28 @@ warn_if_no_autologin() {
     log_info "Enable it: System Settings → Users & Groups → Automatically log in as…"
     log_info "Note: FileVault blocks automatic login. See server/README.md for the trade-off."
 }
+
+# ──────────────────────────────────────────────
+# launchd
+# ──────────────────────────────────────────────
+
+# reload_agent <label> <plist> — replace a user LaunchAgent with the new plist.
+reload_agent() {
+    local label="$1"
+    local plist="$2"
+    local uid i
+    uid="$(id -u)"
+
+    launchctl bootout "gui/$uid/$label" &>/dev/null || true
+    # bootout returns before the job is gone, and bootstrap fails until it is.
+    # Traefik can take over 5 seconds to close its connections.
+    for (( i = 1; i <= 30; i++ )); do
+        if launchctl bootstrap "gui/$uid" "$plist" 2>/dev/null; then
+            log_success "LaunchAgent $label loaded"
+            return 0
+        fi
+        sleep 1
+    done
+    log_error "Could not load LaunchAgent $label after 30 seconds"
+    return 1
+}
