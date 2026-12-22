@@ -478,6 +478,29 @@ launchctl kickstart -k gui/$(id -u)/cloud.jameskilby.macsetup.maintenance  # run
 tail -f ~/Library/Logs/MacSetup/maintenance.log                  # watch it
 ```
 
+### `plex-setup.sh`, `traefik-setup.sh`, `plex-migrate.sh`
+Plex at `https://plex.jameskilby.cloud`, served entirely from this Mac so it
+doesn't depend on any Docker host. Both run natively: containers on macOS can't
+use the hardware transcoder, and Colima's VM would take half of an 8GB machine.
+
+```
+LAN  → :443  ─┐
+WAN  → :8443 ─┴→ Traefik → Plex (127.0.0.1:32400) → /media → NAS over SMB
+```
+
+- **`plex-setup.sh`** mounts the NAS share at login, links it as `/media` and
+  installs an agent that starts Plex once the media is there. `enable` and
+  `disable` control whether Plex runs. Needs a reboot the first time.
+- **`traefik-setup.sh`** installs Traefik with the config in `server/traefik/`
+  and asks for a Cloudflare DNS token, stored outside this repo. Re-run it after
+  editing the config. Traefik is pinned in Homebrew, so upgrades are deliberate.
+- **`plex-migrate.sh`** is the one-off move from the old Docker container. Never
+  run both servers at once: they share an identity.
+
+Only routers listing the `public` entrypoint are reachable from the internet.
+Logs are in `~/Library/Logs/MacSetup/plex-agent.log` and
+`~/.local/share/macsetup/traefik/logs/`.
+
 ### `healthcheck.sh`
 Read-only verification, safe to run any time. Checks disk space, power settings,
 sshd and authorised keys, automatic login, FileVault, Colima/docker, Plex, the

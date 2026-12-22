@@ -160,6 +160,50 @@ check_plex() {
     fi
 }
 
+check_media() {
+    log_header "Media Mount"
+
+    if [[ ! -f "$HOME/.config/macsetup/plex.conf" ]]; then
+        log_info "Media mount not configured — skipping"
+        return
+    fi
+
+    # The trailing slash follows the link, so this fails when it dangles.
+    if [[ -d /media/ ]] && [[ -n "$(ls /media/ 2>/dev/null | head -1)" ]]; then
+        pass "/media is mounted and readable"
+    else
+        fail "/media is not available — see ~/Library/Logs/MacSetup/plex-agent.log"
+    fi
+}
+
+check_traefik() {
+    log_header "Traefik"
+
+    if [[ ! -f "$HOME/Library/LaunchAgents/cloud.jameskilby.macsetup.traefik.plist" ]]; then
+        log_info "Traefik not configured — skipping"
+        return
+    fi
+
+    if curl -fsS --max-time 5 -o /dev/null http://127.0.0.1:8080/ping; then
+        pass "Traefik is responding"
+    else
+        fail "Traefik is not responding — see ~/.local/share/macsetup/traefik/logs/"
+        return
+    fi
+
+    # Verifies the certificate too: curl rejects Traefik's self-signed default.
+    local port
+    for port in 443 8443; do
+        if curl -fsS --max-time 5 -o /dev/null \
+            --resolve "plex.jameskilby.cloud:$port:127.0.0.1" \
+            "https://plex.jameskilby.cloud:$port/identity"; then
+            pass "Plex answers through Traefik on port $port with a valid certificate"
+        else
+            fail "Plex is not reachable through Traefik on port $port"
+        fi
+    done
+}
+
 check_ci_runner() {
     log_header "CI Runner"
 
@@ -206,7 +250,9 @@ main() {
     check_ssh
     check_autologin
     check_containers
+    check_media
     check_plex
+    check_traefik
     check_ci_runner
     check_maintenance
 

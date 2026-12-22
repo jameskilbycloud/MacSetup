@@ -167,3 +167,27 @@ warn_if_no_autologin() {
     log_info "Enable it: System Settings → Users & Groups → Automatically log in as…"
     log_info "Note: FileVault blocks automatic login. See server/README.md for the trade-off."
 }
+
+# ──────────────────────────────────────────────
+# launchd
+# ──────────────────────────────────────────────
+
+# reload_agent <label> <plist> — replace a user LaunchAgent with the new plist.
+reload_agent() {
+    local label="$1"
+    local plist="$2"
+    local uid i
+    uid="$(id -u)"
+
+    launchctl bootout "gui/$uid/$label" &>/dev/null || true
+    # bootout returns before the job is gone; bootstrap fails until it is.
+    for i in 1 2 3 4 5; do
+        if launchctl bootstrap "gui/$uid" "$plist" 2>/dev/null; then
+            log_success "LaunchAgent $label loaded"
+            return 0
+        fi
+        sleep 1
+    done
+    log_error "Could not load LaunchAgent $label (tried $i times)"
+    return 1
+}
